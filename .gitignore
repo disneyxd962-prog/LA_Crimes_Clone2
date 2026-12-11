@@ -1,0 +1,64 @@
+# Unity generated
+[Ll]ibrary/
+[Tt]emp/
+[Oo]bj/
+[Bb]uild/
+[Bb]uilds/
+[Ll]ogs/
+[Uu]ser[Ss]ettings/
+
+# MemoryCaches
+MemoryCaches/
+
+# AssetBundles
+AssetBundles/
+
+# Cache
+Cache/
+
+# VS/Code
+.vscode/
+*.csproj
+*.sln
+*.userprefs
+*.pidb
+*.booproj
+*.svd
+*.pdb
+*.mdb
+*.opendb
+*.VC.db
+
+# Rider
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Unity Package Manager
+Packages/
+packages-lock.json
+
+# Unity 2020+ - keep these
+# Packages/manifest.json
+# Packages/packages-lock.json
+
+# Build outputs
+*.apk
+*.aab
+*.ipa
+*.app
+*.exe
+*.appx
+*.msix
+
+# Profiler
+*.profiler
+
+# Test results
+TestResults/
+
+# Custom
+*.user
+*.unityproj

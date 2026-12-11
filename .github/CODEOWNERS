@@ -1,0 +1,16 @@
+# CODEOWNERS for LA Crimes Clone
+* @disneyx962-prog
+
+/Assets/Scripts/Core/ @disneyx962-prog
+/Assets/Scripts/Player/ @disneyx962-prog
+/Assets/Scripts/Vehicle/ @disneyx962-prog
+/Assets/Scripts/UI/ @disneyx962-prog
+/Assets/Scripts/Mission/ @disneyx962-prog
+/Assets/Scripts/AI/ @disneyx962-prog
+/Assets/Scripts/Systems/ @disneyx962-prog
+/Assets/Editor/ @disneyx962-prog
+/.github/ @disneyx962-prog
+/*.asmdef @disneyx962-prog
+/ProjectSettings/ @disneyx962-prog
+/Packages/ @disneyx962-prog
+/*.md @disneyx962-prog
