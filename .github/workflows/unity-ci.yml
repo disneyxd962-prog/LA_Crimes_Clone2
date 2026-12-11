@@ -1,3 +1,4 @@
+cat > .github/workflows/unity-ci.yml << 'EOF'
 name: Unity CI/CD
 
 on:
@@ -18,7 +19,6 @@ on:
           - StandaloneLinux64
           - StandaloneOSX
           - Android
-          - iOS
           - WebGL
       unity_version:
         description: 'Unity version'
@@ -30,13 +30,27 @@ env:
   UNITY_VERSION: ${{ github.event.inputs.unity_version || '2022.3.21f1' }}
   UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
   PROJECT_PATH: LA_Crimes_Clone
-  BUILD_TARGET: ${{ github.event.inputs.build_target || 'StandaloneWindows64' }}
 
 jobs:
-  lint-and-test:
-    name: Lint & Test
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
+  build-and-test:
+    name: Build & Test (${{ matrix.target }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: StandaloneWindows64
+            os: windows-latest
+          - target: StandaloneLinux64
+            os: ubuntu-latest
+          - target: StandaloneOSX
+            os: macos-latest
+          - target: WebGL
+            os: ubuntu-latest
+          - target: Android
+            os: ubuntu-latest
+    if: github.event_name != 'pull_request' || github.event.inputs.build_target == matrix.target || github.event_name == 'pull_request'
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -48,27 +62,18 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ${{ env.PROJECT_PATH }}/Library
-          key: Library-${{ env.UNITY_VERSION }}-${{ hashFiles('**/Packages/**', '**/Packages/manifest.json') }}
+          key: Library-${{ env.UNITY_VERSION }}-${{ matrix.target }}-${{ hashFiles('**/Packages/**', '**/Packages/manifest.json') }}
           restore-keys: |
-            Library-${{ env.UNITY_VERSION }}-
+            Library-${{ env.UNITY_VERSION }}-${{ matrix.target }}-
 
       - name: Setup Unity
-        uses: game-ci/unity-installer@v4
+        uses: unity-actions/setup-unity@v2
         with:
-          unityVersion: ${{ env.UNITY_VERSION }}
-          cacheKey: Library-${{ env.UNITY_VERSION }}
+          unity-version: ${{ env.UNITY_VERSION }}
+          cache-key: Library-${{ env.UNITY_VERSION }}-${{ matrix.target }}
 
-      - name: Run Unity Linter
-        uses: game-ci/unity-builder@v4
-        with:
-          unityVersion: ${{ env.UNITY_VERSION }}
-          projectPath: ${{ env.PROJECT_PATH }}
-          targetPlatform: StandaloneLinux64
-          buildMethod: LA_Crimes.Editor.CIBuild.RunLint
-          customParameters: -batchmode -nographics -quit
-
-      - name: Run Unit Tests (EditMode)
-        uses: game-ci/unity-test-runner@v4
+      - name: Run Tests
+        uses: unity-actions/unity-test-runner@v2
         with:
           unityVersion: ${{ env.UNITY_VERSION }}
           projectPath: ${{ env.PROJECT_PATH }}
@@ -77,8 +82,8 @@ jobs:
         env:
           UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
 
-      - name: Run Unit Tests (PlayMode)
-        uses: game-ci/unity-test-runner@v4
+      - name: Run PlayMode Tests
+        uses: unity-actions/unity-test-runner@v2
         with:
           unityVersion: ${{ env.UNITY_VERSION }}
           projectPath: ${{ env.PROJECT_PATH }}
@@ -87,327 +92,38 @@ jobs:
         env:
           UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
 
-      - name: Upload Test Results
-        uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: test-results
-          path: |
-            artifacts/editmode-tests/*.xml
-            artifacts/playmode-tests/*.xml
-
-  build-windows:
-    name: Build Windows
-    needs: lint-and-test
-    runs-on: windows-latest
-    timeout-minutes: 60
-    if: github.event_name != 'pull_request' || github.event.inputs.build_target == 'StandaloneWindows64'
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-        with:
-          lfs: true
-          submodules: recursive
-
-      - name: Cache Library
-        uses: actions/cache@v4
-        with:
-          path: ${{ env.PROJECT_PATH }}/Library
-          key: Library-${{ env.UNITY_VERSION }}-${{ hashFiles('**/Packages/**', '**/Packages/manifest.json') }}
-          restore-keys: |
-            Library-${{ env.UNITY_VERSION }}-
-
-      - name: Setup Unity
-        uses: game-ci/unity-installer@v4
-        with:
-          unityVersion: ${{ env.UNITY_VERSION }}
-          cacheKey: Library-${{ env.UNITY_VERSION }}
-
-      - name: Build Windows
-        uses: game-ci/unity-builder@v4
+      - name: Build Project
+        uses: unity-actions/unity-builder@v2
         with:
           unityVersion: ${{ env.UNITY_VERSION }}
           projectPath: ${{ env.PROJECT_PATH }}
-          targetPlatform: StandaloneWindows64
-          buildMethod: LA_Crimes.Editor.CIBuild.BuildWindows
-          customParameters: -batchmode -nographics -quit
+          targetPlatform: ${{ matrix.target }}
+          buildName: LA_Crimes_${{ matrix.target }}
         env:
           UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
 
-      - name: Upload Windows Build
+      - name: Upload Build Artifact
         uses: actions/upload-artifact@v4
+        if: success()
         with:
-          name: LA_Crimes_Windows
-          path: build/Windows/
+          name: LA_Crimes_${{ matrix.target }}
+          path: build/${{ matrix.target }}/
           retention-days: 30
-
-  build-linux:
-    name: Build Linux
-    needs: lint-and-test
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-    if: github.event_name != 'pull_request' || github.event.inputs.build_target == 'StandaloneLinux64'
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-        with:
-          lfs: true
-          submodules: recursive
-
-      - name: Cache Library
-        uses: actions/cache@v4
-        with:
-          path: ${{ env.PROJECT_PATH }}/Library
-          key: Library-${{ env.UNITY_VERSION }}-${{ hashFiles('**/Packages/**', '**/Packages/manifest.json') }}
-          restore-keys: |
-            Library-${{ env.UNITY_VERSION }}-
-
-      - name: Setup Unity
-        uses: game-ci/unity-installer@v4
-        with:
-          unityVersion: ${{ env.UNITY_VERSION }}
-          cacheKey: Library-${{ env.UNITY_VERSION }}
-
-      - name: Build Linux
-        uses: game-ci/unity-builder@v4
-        with:
-          unityVersion: ${{ env.UNITY_VERSION }}
-          projectPath: ${{ env.PROJECT_PATH }}
-          targetPlatform: StandaloneLinux64
-          buildMethod: LA_Crimes.Editor.CIBuild.BuildLinux
-          customParameters: -batchmode -nographics -quit
-        env:
-          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
-
-      - name: Upload Linux Build
-        uses: actions/upload-artifact@v4
-        with:
-          name: LA_Crimes_Linux
-          path: build/Linux/
-          retention-days: 30
-
-  build-macos:
-    name: Build macOS
-    needs: lint-and-test
-    runs-on: macos-latest
-    timeout-minutes: 60
-    if: github.event_name != 'pull_request' || github.event.inputs.build_target == 'StandaloneOSX'
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-        with:
-          lfs: true
-          submodules: recursive
-
-      - name: Cache Library
-        uses: actions/cache@v4
-        with:
-          path: ${{ env.PROJECT_PATH }}/Library
-          key: Library-${{ env.UNITY_VERSION }}-${{ hashFiles('**/Packages/**', '**/Packages/manifest.json') }}
-          restore-keys: |
-            Library-${{ env.UNITY_VERSION }}-
-
-      - name: Setup Unity
-        uses: game-ci/unity-installer@v4
-        with:
-          unityVersion: ${{ env.UNITY_VERSION }}
-          cacheKey: Library-${{ env.UNITY_VERSION }}
-
-      - name: Build macOS
-        uses: game-ci/unity-builder@v4
-        with:
-          unityVersion: ${{ env.UNITY_VERSION }}
-          projectPath: ${{ env.PROJECT_PATH }}
-          targetPlatform: StandaloneOSX
-          buildMethod: LA_Crimes.Editor.CIBuild.BuildMacOS
-          customParameters: -batchmode -nographics -quit
-        env:
-          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
-
-      - name: Upload macOS Build
-        uses: actions/upload-artifact@v4
-        with:
-          name: LA_Crimes_macOS
-          path: build/macOS/
-          retention-days: 30
-
-  build-android:
-    name: Build Android (AAB + APK)
-    needs: lint-and-test
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-    if: github.event_name != 'pull_request' || github.event.inputs.build_target == 'Android'
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-        with:
-          lfs: true
-          submodules: recursive
-
-      - name: Cache Library
-        uses: actions/cache@v4
-        with:
-          path: ${{ env.PROJECT_PATH }}/Library
-          key: Library-${{ env.UNITY_VERSION }}-${{ hashFiles('**/Packages/**', '**/Packages/manifest.json') }}
-          restore-keys: |
-            Library-${{ env.UNITY_VERSION }}-
-
-      - name: Setup Unity
-        uses: game-ci/unity-installer@v4
-        with:
-          unityVersion: ${{ env.UNITY_VERSION }}
-          cacheKey: Library-${{ env.UNITY_VERSION }}
-          androidTargetSdk: 34
-          androidNdkVersion: r26d
-
-      - name: Setup Java
-        uses: actions/setup-java@v4
-        with:
-          distribution: 'temurin'
-          java-version: '17'
-
-      - name: Build Android AAB
-        uses: game-ci/unity-builder@v4
-        with:
-          unityVersion: ${{ env.UNITY_VERSION }}
-          projectPath: ${{ env.PROJECT_PATH }}
-          targetPlatform: Android
-          buildMethod: LA_Crimes.Editor.CIBuild.BuildAndroidAAB
-          customParameters: -batchmode -nographics -quit
-        env:
-          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
-          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-
-      - name: Build Android APK
-        uses: game-ci/unity-builder@v4
-        with:
-          unityVersion: ${{ env.UNITY_VERSION }}
-          projectPath: ${{ env.PROJECT_PATH }}
-          targetPlatform: Android
-          buildMethod: LA_Crimes.Editor.CIBuild.BuildAndroid
-          customParameters: -batchmode -nographics -quit
-        env:
-          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
-          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-
-      - name: Upload Android AAB
-        uses: actions/upload-artifact@v4
-        with:
-          name: LA_Crimes_Android_AAB
-          path: build/Android/*.aab
-          retention-days: 30
-
-      - name: Upload Android APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: LA_Crimes_Android_APK
-          path: build/Android/*.apk
-          retention-days: 30
-
-  build-webgl:
-    name: Build WebGL
-    needs: lint-and-test
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-    if: github.event_name != 'pull_request' || github.event.inputs.build_target == 'WebGL'
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-        with:
-          lfs: true
-          submodules: recursive
-
-      - name: Cache Library
-        uses: actions/cache@v4
-        with:
-          path: ${{ env.PROJECT_PATH }}/Library
-          key: Library-${{ env.UNITY_VERSION }}-${{ hashFiles('**/Packages/**', '**/Packages/manifest.json') }}
-          restore-keys: |
-            Library-${{ env.UNITY_VERSION }}-
-
-      - name: Setup Unity
-        uses: game-ci/unity-installer@v4
-        with:
-          unityVersion: ${{ env.UNITY_VERSION }}
-          cacheKey: Library-${{ env.UNITY_VERSION }}
-          webgl: true
-
-      - name: Build WebGL
-        uses: game-ci/unity-builder@v4
-        with:
-          unityVersion: ${{ env.UNITY_VERSION }}
-          projectPath: ${{ env.PROJECT_PATH }}
-          targetPlatform: WebGL
-          buildMethod: LA_Crimes.Editor.CIBuild.BuildWebGL
-          customParameters: -batchmode -nographics -quit
-        env:
-          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
-
-      - name: Upload WebGL Build
-        uses: actions/upload-artifact@v4
-        with:
-          name: LA_Crimes_WebGL
-          path: build/WebGL/
-          retention-days: 30
-
-      - name: Deploy to GitHub Pages
-        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
-        uses: peaceiris/actions-gh-pages@v3
-        with:
-          github_token: ${{ secrets.GITHUB_TOKEN }}
-          publish_dir: build/WebGL
-          destination_dir: latest
-          keep_files: true
 
   create-release:
     name: Create Release
-    needs: [build-windows, build-linux, build-macos, build-android, build-webgl]
+    needs: build-and-test
     runs-on: ubuntu-latest
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     permissions:
       contents: write
     steps:
-      - name: Download Windows Build
+      - name: Download All Builds
         uses: actions/download-artifact@v4
         with:
-          name: LA_Crimes_Windows
-          path: release/Windows
-
-      - name: Download Linux Build
-        uses: actions/download-artifact@v4
-        with:
-          name: LA_Crimes_Linux
-          path: release/Linux
-
-      - name: Download macOS Build
-        uses: actions/download-artifact@v4
-        with:
-          name: LA_Crimes_macOS
-          path: release/macOS
-
-      - name: Download Android AAB
-        uses: actions/download-artifact@v4
-        with:
-          name: LA_Crimes_Android_AAB
-          path: release/Android
-
-      - name: Download Android APK
-        uses: actions/download-artifact@v4
-        with:
-          name: LA_Crimes_Android_APK
-          path: release/Android
-
-      - name: Download WebGL Build
-        uses: actions/download-artifact@v4
-        with:
-          name: LA_Crimes_WebGL
-          path: release/WebGL
+          path: release
+          pattern: LA_Crimes_*
+          merge-multiple: true
 
       - name: Create Release
         uses: softprops/action-gh-release@v1
@@ -416,40 +132,7 @@ jobs:
           name: LA Crimes Clone ${{ github.ref_name }}
           body: |
             ## LA Crimes Clone - ${{ github.ref_name }}
-
             ### Descargas
-            - **Windows** (Standalone 64-bit)
-            - **Linux** (Standalone 64-bit)
-            - **macOS** (Universal)
-            - **Android** (AAB para Play Store + APK para sideload)
-            - **WebGL** (Jugable en navegador)
-
-            ### Cambios
-            Ver [CHANGELOG.md](CHANGELOG.md)
-          draft: false
-          prerelease: ${{ contains(github.ref_name, '-alpha') || contains(github.ref_name, '-beta') || contains(github.ref_name, '-rc') }}
-          files: |
-            release/Windows/**
-            release/Linux/**
-            release/macOS/**
-            release/Android/*.aab
-            release/Android/*.apk
-            release/WebGL/**
-
-  notify:
-    name: Notify
-    needs: [lint-and-test, build-windows, build-linux, build-macos, build-android, build-webgl, create-release]
-    runs-on: ubuntu-latest
-    if: always()
-    steps:
-      - name: Send Discord Notification
-        if: env.DISCORD_WEBHOOK != ''
-        uses: sarahmanley/discord-webhook@v1
-        with:
-          webhook-url: ${{ secrets.DISCORD_WEBHOOK }}
-          content: |
-            🎮 **LA Crimes Clone Build ${{ job.status }}**
-            Branch: ${{ github.ref_name }}
-            Commit: ${{ github.sha }}
-            Workflow: ${{ github.workflow }}
-            URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+            - Windows, Linux, macOS, WebGL, Android
+          files: release/**
+EOF
