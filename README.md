@@ -1,3 +1,9 @@
+<<<<<<< HEAD
+=======
+<<<<<<< HEAD
+# LA_Crimes_Clone2
+=======
+>>>>>>> 8a67926 (feat: initial LA Crimes Clone with CI/CD)
 # LA Crimes Clone - Unity Project
 
 [![Unity CI/CD](https://github.com/Airamdev/LA_Crimes_Clone/actions/workflows/unity-ci.yml/badge.svg)](https://github.com/Airamdev/LA_Crimes_Clone/actions/workflows/unity-ci.yml)
@@ -314,4 +320,9 @@ Para dudas sobre la implementación:
 
 ---
 
+<<<<<<< HEAD
 **Desarrollado con Unity 2022.3+ y C#**
+=======
+**Desarrollado con Unity 2022.3+ y C#**
+>>>>>>> 399dad1 (feat: initial LA Crimes Clone with CI/CD)
+>>>>>>> 8a67926 (feat: initial LA Crimes Clone with CI/CD)
